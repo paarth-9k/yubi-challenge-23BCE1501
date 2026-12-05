@@ -1,0 +1,6 @@
+{
+  "name": "WEEKENDS",
+  "note": "Standard Saturday/Sunday weekend-only calendar (no holidays).",
+  "weekends": [5, 6],
+  "holidays": []
+}
