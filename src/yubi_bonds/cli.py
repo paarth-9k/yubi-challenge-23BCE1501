@@ -19,14 +19,24 @@ from yubi_bonds.config import (
     DEFAULT_DEMO_SEED,
     DEFAULT_DEMO_VALUATION_DATE,
 )
+from yubi_bonds.curves.bootstrap import bootstrap_par
+from yubi_bonds.curves.nss import fit_nss
+from yubi_bonds.curves.spreads import g_spread, z_spread
 from yubi_bonds.dates.calendar import CalendarSet, default_calendar_dir
 from yubi_bonds.dates.daycount import dcf
 from yubi_bonds.dates.schedule import generate_schedule
+from yubi_bonds.demand.bookbuild import clearing_yield
+from yubi_bonds.demand.elasticity import elasticity, fit_demand
 from yubi_bonds.errors import YubiBondsError
 from yubi_bonds.instruments.compile import compile_batch
 from yubi_bonds.instruments.termsheet import TermSheet
 from yubi_bonds.io.adapters import parse_date_flex
-from yubi_bonds.io.loaders import load_quotes, load_term_sheets
+from yubi_bonds.io.loaders import (
+    load_govt_par_curve,
+    load_orderbook,
+    load_quotes,
+    load_term_sheets,
+)
 from yubi_bonds.io.writers import (
     format_result_row,
     write_results_csv,
@@ -287,6 +297,70 @@ def _cmd_bench(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_curve(args: argparse.Namespace) -> int:
+    tenors, yields = load_govt_par_curve(Path(args.input))
+    val_dt = parse_date_flex(DEFAULT_DEMO_VALUATION_DATE)
+    if args.curve_cmd == "bootstrap":
+        c = bootstrap_par(val_dt, tenors, yields)
+        for t in c.tenors:
+            z_v = float(c.zero(float(t)))
+            df_v = float(c.df(float(t)))
+            print(f"T={float(t):5.1f}y  zero={z_v:.6f}  df={df_v:.8f}")
+    else:
+        c, rmse = fit_nss(val_dt, tenors, yields)
+        print(f"NSS RMSE: {rmse:.6e}")
+        for t in c.tenors:
+            print(f"T={float(t):5.1f}y  fitted={float(c.zero(float(t))):.6f}")
+    return 0
+
+
+def _cmd_spread(args: argparse.Namespace) -> int:
+    rows = load_term_sheets(Path(args.input))
+    tenors, par_y = load_govt_par_curve(Path(args.curve))
+    val_dt = parse_date_flex(args.settle)
+    curve = bootstrap_par(val_dt, tenors, par_y)
+    sheets = [r.sheet for r in rows if r.sheet is not None]
+    batch = compile_batch(sheets, CalendarSet.from_directory(default_calendar_dir()))
+    ctx = build_context(batch, val_dt.toordinal())
+    p = price_from_yield(ctx, args.yield_val)
+    z_res = z_spread(ctx, curve, p.dirty)
+    t_arr = np.array(tenors, dtype=np.float64)
+    y_arr = np.array(par_y, dtype=np.float64)
+    for i, s in enumerate(sheets):
+        if z_res.status[i] == OK:
+            mat_yr = (s.maturity_date - val_dt).days / 365.0
+            gs = float(g_spread(args.yield_val, mat_yr, t_arr, y_arr)) * 10000.0
+            zs = float(z_res.yield_val[i]) * 10000.0
+            print(f"{s.id:<16} Z-spread={zs:8.2f} bp  G-spread={gs:8.2f} bp")
+    return 0
+
+
+def _cmd_demand(args: argparse.Namespace) -> int:
+    bids = load_orderbook(Path(args.input))
+    fit = fit_demand(bids, model="isotonic")
+    if args.demand_cmd == "fit":
+        el = elasticity(fit, float(np.median(fit.prices)))
+        print(
+            f"OLS eps={fit.ols_elasticity:.4f} (95% CI [{fit.ci_low:.4f}, {fit.ci_high:.4f}]), "
+            f"PAVA point eps={el.point_elasticity_qp:.4f}"
+        )
+    else:
+        res = clearing_yield(fit, float(args.target))
+        print(
+            f"Target={res.target_quantity:,.0f} cleared={res.cleared} "
+            f"y*={res.clearing_yield:.6f} P*={res.implied_price:.4f} "
+            f"oversub={res.oversubscription:.2f}x eps={res.elasticity_qp:.4f}"
+        )
+    return 0
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    uvicorn.run("yubi_bonds.api.app:app", host="127.0.0.1", port=args.port, log_level="info")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="yubi-bonds", description="High-precision bond pricing engine"
@@ -317,6 +391,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--profile", choices=["quick", "full"], default="quick")
     p_bench.add_argument("--out", default="out/bench.json")
 
+    p_curve = sub.add_parser("curve", help="Curve bootstrap or NSS fit")
+    p_curve.add_argument("curve_cmd", choices=["bootstrap", "fit-nss"])
+    p_curve.add_argument("--input", required=True)
+
+    p_spread = sub.add_parser("spread", help="Compute Z-spread and G-spread")
+    p_spread.add_argument("--input", required=True)
+    p_spread.add_argument("--curve", required=True)
+    p_spread.add_argument("--settle", default=DEFAULT_DEMO_VALUATION_DATE)
+    p_spread.add_argument("--yield", dest="yield_val", type=float, default=0.085)
+
+    p_demand = sub.add_parser("demand", help="Demand elasticity and book-building")
+    p_demand.add_argument("demand_cmd", choices=["fit", "clear"])
+    p_demand.add_argument("--input", required=True)
+    p_demand.add_argument("--target", type=float, default=500_000_000.0)
+
+    p_serve = sub.add_parser("serve", help="Start FastAPI server")
+    p_serve.add_argument("--port", type=int, default=8000)
+
     return parser
 
 
@@ -337,6 +429,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_demo(args)
         if args.command == "bench":
             return _cmd_bench(args)
+        if args.command == "curve":
+            return _cmd_curve(args)
+        if args.command == "spread":
+            return _cmd_spread(args)
+        if args.command == "demand":
+            return _cmd_demand(args)
+        if args.command == "serve":
+            return _cmd_serve(args)
         parser.print_help()
         return 0
     except YubiBondsError as exc:
