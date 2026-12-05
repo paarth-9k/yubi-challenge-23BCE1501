@@ -2,7 +2,7 @@
 Candidate Name: Paarth Bhatnagar
 Institution & Roll Identifier: Vellore Institute of Technology Chennai Campus | 23BCE1501
 GitHub Repository Link: https://github.com/paarth-9k/yubi-challenge-23BCE1501
-Target Commit Hash: {{CODE_SHA}} (code freeze; the submitted commit differs only by this file)
+Target Commit Hash: 2dd36a095e80865eed3be27c5b6887a1e76373ec (code freeze; the submitted commit differs only by this file)
 
 ## 1. Problem Definition
 Price fixed-income instruments deterministically and at high throughput from term-sheet conventions (day counts, schedules, stubs, amortisation, options) and market data. Convert reliably between price and yield, produce risk measures and curve spreads, and estimate demand elasticity from order books. Correct means convention-exact and bit-reproducible.
