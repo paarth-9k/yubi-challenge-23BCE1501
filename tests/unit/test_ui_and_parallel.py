@@ -27,7 +27,8 @@ def test_ui_served_at_root() -> None:
     client = TestClient(app)
     r = client.get("/")
     assert r.status_code == 200
-    assert "yubi_bonds Workbench" in r.text
+    assert "yubi_bonds" in r.text
+    assert "Deterministic Fixed-Income Engine" in r.text
 
 
 def test_parallel_workers_bit_identical() -> None:
