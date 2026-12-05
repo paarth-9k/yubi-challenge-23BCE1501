@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>yubi_bonds — High-Precision Bond Pricing Workbench</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --fg: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --border: #334155; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.4; }
+    header { padding: 14px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 18px; }
+    .tabs { display: flex; gap: 8px; }
+    .tab-btn { background: var(--card); color: var(--fg); border: 1px solid var(--border); padding: 6px 14px; border-radius: 6px; cursor: pointer; }
+    .tab-btn.active { background: var(--accent); color: #0f172a; font-weight: 600; }
+    main { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: 340px 1fr 320px; gap: 16px; }
+    @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    h2 { margin: 0 0 12px; font-size: 15px; color: var(--accent); }
+    label { display: block; font-size: 12px; color: var(--muted); margin-top: 8px; }
+    input, select, textarea { width: 100%; padding: 8px; margin-top: 4px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; font-family: inherit; }
+    textarea { font-family: ui-monospace, monospace; font-size: 12px; min-height: 210px; }
+    button.primary { margin-top: 12px; width: 100%; padding: 10px; background: var(--accent); color: #0f172a; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .metric { background: var(--bg); padding: 10px; border-radius: 6px; border: 1px solid var(--border); }
+    .metric .k { font-size: 11px; color: var(--muted); }
+    .metric .v { font-size: 15px; font-weight: 600; font-family: ui-monospace, monospace; user-select: all; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: ui-monospace, monospace; }
+    th, td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    .err { color: #f87171; font-size: 13px; margin-top: 8px; }
+    .hidden { display: none; }
+    svg { width: 100%; height: 180px; background: var(--bg); border-radius: 6px; border: 1px solid var(--border); margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>yubi_bonds Workbench</h1>
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" onclick="showTab('pricing', this)">Bond Pricing</button>
+      <button class="tab-btn" onclick="showTab('curve', this)">Curve Bootstrap</button>
+      <button class="tab-btn" onclick="showTab('demand', this)">Book-Build</button>
+    </div>
+  </header>
+  <main>
+    <section id="tab-pricing" class="grid">
+      <div class="panel">
+        <h2>Term Sheet</h2>
+        <label>Preset
+          <select id="preset" onchange="loadPreset()">
+            <option value="ncd">DEMO-NCD-014 (9.25% Semi-Annual ICMA)</option>
+            <option value="anchor">3Y 10% Annual Anchor</option>
+            <option value="zero">2Y Zero Coupon</option>
+          </select>
+        </label>
+        <label>Settlement Date <input id="settle" type="date" value="2026-12-04" /></label>
+        <label>Yield (decimal, e.g. 0.085) <input id="yieldInput" type="number" step="0.0001" value="0.085" /></label>
+        <label>Term Sheet JSON <textarea id="tsJson"></textarea></label>
+        <button class="primary" onclick="runPrice()">Price &amp; Schedule</button>
+        <div id="priceErr" class="err"></div>
+      </div>
+      <div class="panel">
+        <h2>Cash-Flow Schedule</h2>
+        <div style="overflow:auto; max-height: 460px;">
+          <table id="cfTable">
+            <thead><tr><th>#</th><th>Accr Start</th><th>Accr End</th><th>Pay Date</th><th>DCF</th><th>Interest</th><th>Principal</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <svg id="pyChart" viewBox="0 0 400 180" aria-label="Price-Yield Curve"></svg>
+      </div>
+      <div class="panel">
+        <h2>Valuation &amp; Risk (per 100)</h2>
+        <div class="cards" id="metrics"></div>
+      </div>
+    </section>
+
+    <section id="tab-curve" class="panel hidden">
+      <h2>Par-Yield Curve Bootstrap</h2>
+      <label>Tenors (comma-separated years) <input id="cTenors" value="0.5,1,2,3,5,10" /></label>
+      <label>Par Yields (comma-separated decimals) <input id="cYields" value="0.065,0.067,0.069,0.071,0.073,0.075" /></label>
+      <button class="primary" style="max-width:240px" onclick="runCurve()">Bootstrap Curve</button>
+      <pre id="curveOut" style="font-size:12px; margin-top:12px;"></pre>
+    </section>
+
+    <section id="tab-demand" class="panel hidden">
+      <h2>Book-Building &amp; Elasticity</h2>
+      <label>Target Quantity <input id="dTarget" type="number" value="250" /></label>
+      <label>Bids JSON <textarea id="dBids">[{"yield":0.078,"quantity":100},{"yield":0.081,"quantity":120},{"yield":0.084,"quantity":180},{"yield":0.088,"quantity":220}]</textarea></label>
+      <button class="primary" style="max-width:240px" onclick="runDemand()">Solve Clearing Yield</button>
+      <pre id="demandOut" style="font-size:12px; margin-top:12px;"></pre>
+    </section>
+  </main>
+  <script>
+    const PRESETS = {
+      ncd: {"id":"DEMO-NCD-014","issue_date":"2024-03-15","maturity_date":"2029-03-15","coupon":{"type":"fixed","rate":"0.0925"},"frequency":2,"day_count":"ACT/ACT ICMA","bdc":"ModifiedFollowing","calendar":"IN-DEMO"},
+      anchor: {"id":"ANCHOR-3Y-10PCT","issue_date":"2025-01-15","maturity_date":"2028-01-15","coupon":{"type":"fixed","rate":"0.10"},"frequency":1,"day_count":"ACT/ACT ICMA","bdc":"Unadjusted","calendar":"WEEKENDS"},
+      zero: {"id":"ANCHOR-2Y-ZERO","issue_date":"2025-01-15","maturity_date":"2027-01-15","coupon":{"type":"zero"},"frequency":0,"day_count":"ACT/365F","bdc":"Unadjusted","calendar":"WEEKENDS"}
+    };
+    function showTab(name, btn) {
+      document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+      document.getElementById('tab-' + name).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    function loadPreset() {
+      const k = document.getElementById('preset').value;
+      document.getElementById('tsJson').value = JSON.stringify(PRESETS[k], null, 2);
+      if (k !== 'ncd') document.getElementById('settle').value = '2025-01-15';
+      else document.getElementById('settle').value = '2026-12-04';
+    }
+    async function runPrice() {
+      const errEl = document.getElementById('priceErr');
+      errEl.textContent = '';
+      try {
+        const ts = JSON.parse(document.getElementById('tsJson').value);
+        const settle = document.getElementById('settle').value;
+        const y = parseFloat(document.getElementById('yieldInput').value);
+        const [pRes, sRes] = await Promise.all([
+          fetch('/v1/price', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({term_sheet:ts, settlement_date:settle, yield:y})}),
+          fetch('/v1/schedule', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({term_sheet:ts, settlement_date:settle})})
+        ]);
+        const p = await pRes.json();
+        const s = await sRes.json();
+        if (!pRes.ok) { errEl.textContent = JSON.stringify(p); return; }
+        const keys = [['Clean',p.clean],['Dirty',p.dirty],['Accrued',p.accrued],['Yield',p.yield],['Macaulay',p.macaulay],['Modified',p.modified],['DV01',p.dv01],['Convexity',p.convexity]];
+        document.getElementById('metrics').innerHTML = keys.map(([k,v]) => `<div class="metric"><div class="k">${k}</div><div class="v">${v ?? '-'}</div></div>`).join('');
+        const tbody = document.querySelector('#cfTable tbody');
+        tbody.innerHTML = (s.flows || []).map(f => `<tr><td>${f.period}</td><td>${f.accrual_start}</td><td>${f.accrual_end}</td><td>${f.payment_date}</td><td>${f.dcf.toFixed(6)}</td><td>${f.interest.toFixed(4)}</td><td>${f.principal.toFixed(4)}</td></tr>`).join('');
+        drawChart(p.dirty, p.modified, p.convexity, y);
+      } catch (e) { errEl.textContent = e.message; }
+    }
+    function drawChart(p0, dmod, conv, y0) {
+      if (p0 == null || dmod == null) return;
+      const svg = document.getElementById('pyChart');
+      const pts = [];
+      for (let i = -20; i <= 20; i++) {
+        const dy = i * 0.002;
+        const p = p0 * (1 - dmod * dy + 0.5 * conv * dy * dy);
+        pts.push([i + 20, p]);
+      }
+      const ys = pts.map(a => a[1]);
+      const minP = Math.min(...ys), maxP = Math.max(...ys);
+      const span = Math.max(maxP - minP, 1e-6);
+      const poly = pts.map(([x, p]) => `${(x/40)*380+10},${165 - ((p-minP)/span)*145}`).join(' ');
+      const cy = 165 - ((p0-minP)/span)*145;
+      svg.innerHTML = `<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${poly}"/><circle cx="200" cy="${cy}" r="4" fill="#f87171"/>`;
+    }
+    async function runCurve() {
+      const tenors = document.getElementById('cTenors').value.split(',').map(Number);
+      const par_yields = document.getElementById('cYields').value.split(',').map(Number);
+      const r = await fetch('/v1/curve/bootstrap', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({valuation_date:'2026-12-04', tenors, par_yields})});
+      document.getElementById('curveOut').textContent = JSON.stringify(await r.json(), null, 2);
+    }
+    async function runDemand() {
+      const bids = JSON.parse(document.getElementById('dBids').value);
+      const target_quantity = parseFloat(document.getElementById('dTarget').value);
+      const r = await fetch('/v1/demand/clear', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({bids, target_quantity})});
+      document.getElementById('demandOut').textContent = JSON.stringify(await r.json(), null, 2);
+    }
+    loadPreset();
+    runPrice();
+  </script>
+</body>
+</html>
