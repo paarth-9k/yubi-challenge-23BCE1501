@@ -15,9 +15,9 @@ make run
 ```text
 === yubi_bonds Demo Summary ===
 Sample instruments priced : 30
-Synthetic portfolio       : 50,000 bonds (compile=12.94s, hot=1.2994s, 38,478 bonds/s)
+Synthetic portfolio       : 50,000 bonds (compile=21.84s, hot=0.8046s, 62,145 bonds/s)
 Valid synthetic prices    : 50,000
-Quick bench (10k)         : price=41,771/s, solve=4,953/s, max_err=1.42e-13
+Quick bench (10k)         : price=73,035/s, solve=7,540/s, max_err=1.42e-13
 Invariants (2,000 bonds)  : INV-01=PASS, INV-03=PASS, INV-05=PASS, INV-15=PASS
 Determinism SHA-256 match : True (6fc702bcece005b5...)
 ```
@@ -84,7 +84,7 @@ yubi-bonds serve --port 8000               # FastAPI + static UI at http://127.0
 
 - **Docker base-image sha256 digest & container timing**: Docker Desktop daemon was not running on the build machine, so `Dockerfile` pins the exact patch tag `python:3.12.8-slim-bookworm` rather than an `@sha256:` digest, and `make run` / `make clean-room` inside Docker were not executed here.
 - **QuantLib fixtures**: Optional QuantLib wheel is not installed on Windows; correctness is verified against our independent 50-digit `Decimal` reference engine (`pricing/reference.py`) and published ISDA/hand-derivable anchors.
-- **Throughput vs 500k/s goal**: Pure-NumPy `seq_sum` over `width=256` padded arrays achieves `41,771 bonds/s` (10k quick bench) and `38,478 bonds/s` (50k demo) on a single Python process, which is `95.2x` faster than the `Decimal` loop with `1.42e-13` max clean-price error; reaching 500k/s requires tighter per-bucket compilation or a compiled C/Rust kernel behind `engine.py`.
+- **Throughput vs 500k/s goal**: Pure-NumPy `seq_sum` over `width=256` padded arrays achieves `73,035 bonds/s` (10k quick bench) and `62,145 bonds/s` (50k demo) on a single Python process, which is `224.8x` faster than the `Decimal` loop with `1.42e-13` max clean-price error; reaching 500k/s requires tighter per-bucket compilation or a compiled C/Rust kernel behind `engine.py`.
 - **P2 extras**: `ACT/ACT AFB`, `ACT/365L`, and `NL/365` day-count variants and Hull-White tree OAS are not implemented.
 
 ## AI Assistance Audit Log
