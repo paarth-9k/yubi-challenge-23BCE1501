@@ -6,9 +6,12 @@ from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 
-from yubi_bonds.dates.bdc import BusinessDayConvention, adjust_date
+import numpy as np
+from numpy.typing import NDArray
+
+from yubi_bonds.dates.bdc import BusinessDayConvention, adjust_date, adjust_dates
 from yubi_bonds.dates.calendar import Calendar
-from yubi_bonds.dates.daycount import add_months, is_last_day_of_month
+from yubi_bonds.dates.daycount import add_months, days_in_month, is_last_day_of_month
 
 
 class StubRule(StrEnum):
@@ -225,3 +228,48 @@ def generate_schedule(
     if not periods:
         raise ScheduleValidationError("Schedule must contain at least one period")
     return periods
+
+
+def generate_regular_schedule_vec(
+    issue_date: date,
+    maturity_date: date,
+    frequency: int,
+    calendar: Calendar,
+    bdc: BusinessDayConvention = BusinessDayConvention.MODIFIED_FOLLOWING,
+    eom: bool = False,
+) -> tuple[NDArray[np.int32], NDArray[np.int32], NDArray[np.int32]]:
+    """Vectorised regular backward schedule returning (accr_start, accr_end, pay_date)."""
+    if frequency not in (1, 2, 4, 12):
+        raise ScheduleValidationError(f"Unsupported frequency for vectorised schedule: {frequency}")
+    step = 12 // frequency
+    n_months = (maturity_date.year - issue_date.year) * 12 + (
+        maturity_date.month - issue_date.month
+    )
+    if n_months <= 0 or n_months % step != 0:
+        raise ScheduleValidationError("Dates do not form an exact regular grid")
+    n_periods = n_months // step
+    eom_active = eom and is_last_day_of_month(maturity_date)
+    target_day = maturity_date.day
+
+    j = np.arange(n_periods, -1, -1, dtype=np.int32)
+    mat_total_m = maturity_date.year * 12 + (maturity_date.month - 1)
+    tot_m = mat_total_m - j * step
+    years = tot_m // 12
+    months = (tot_m % 12) + 1
+    max_days = np.array(
+        [days_in_month(int(y), int(m)) for y, m in zip(years, months, strict=True)],
+        dtype=np.int32,
+    )
+    days = max_days if eom_active else np.minimum(target_day, max_days)
+    ords = np.array(
+        [
+            date(int(y), int(m), int(d)).toordinal()
+            for y, m, d in zip(years, months, days, strict=True)
+        ],
+        dtype=np.int32,
+    )
+    accr_start = ords[:-1]
+    accr_end = ords[1:]
+    accr_start[0] = issue_date.toordinal()
+    pay_date = adjust_dates(accr_end, bdc, calendar)
+    return accr_start, accr_end, pay_date
