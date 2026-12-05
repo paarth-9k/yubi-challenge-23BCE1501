@@ -119,3 +119,15 @@ def test_schedule_leap_eom_and_stubs() -> None:
     # Zero coupon
     z = generate_schedule(date(2025, 1, 1), date(2027, 1, 1), 0, cal)
     assert len(z) == 1
+
+    # EOM roll from 31-Oct to 30-Apr (target_day=30 without EOM would give Oct 30)
+    eom_sched = generate_schedule(
+        issue_date=date(2025, 10, 31),
+        maturity_date=date(2027, 4, 30),
+        frequency=2,
+        calendar=cal,
+        bdc=BusinessDayConvention.UNADJUSTED,
+        eom=True,
+    )
+    assert date.fromordinal(eom_sched[0].accrual_end) == date(2026, 4, 30)
+    assert date.fromordinal(eom_sched[1].accrual_end) == date(2026, 10, 31)
