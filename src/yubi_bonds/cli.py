@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 
 from yubi_bonds import __version__
+from yubi_bonds.bench.runner import run_and_save
 from yubi_bonds.config import (
     DEFAULT_DEMO_PORTFOLIO_SIZE,
     DEFAULT_DEMO_SEED,
@@ -251,6 +252,10 @@ def _cmd_demo(args: argparse.Namespace) -> int:
     throughput = DEFAULT_DEMO_PORTFOLIO_SIZE / max(t_hot, 1e-9)
 
     inv_res = _run_verify_checks(2000, seed=7)
+    bench_res = run_and_save(profile="quick", out_path=out_dir / "bench.json")
+    b1_bps = bench_res["b1_price_from_yield"]["bonds_per_s"]
+    b2_bps = bench_res["b2_yield_from_price"]["bonds_per_s"]
+    max_err = bench_res["b8_accuracy"]["max_clean_err"]
 
     sample_rows2 = _price_sample_rows(sample_sheets, cals, val_dt, s_yields)
     digest_2 = write_results_json(out_dir / "results_run2.json", sample_rows2)
@@ -263,9 +268,22 @@ def _cmd_demo(args: argparse.Namespace) -> int:
         f"(compile={t_compile:.2f}s, hot={t_hot:.4f}s, {throughput:,.0f} bonds/s)"
     )
     print(f"Valid synthetic prices    : {int(np.sum(np.isfinite(synth_p.clean))):,}")
+    print(
+        f"Quick bench (10k)         : price={b1_bps:,.0f}/s, "
+        f"solve={b2_bps:,.0f}/s, max_err={max_err:.2e}"
+    )
     inv_str = ", ".join(f"{k}={'PASS' if v else 'FAIL'}" for k, v in inv_res.items())
     print(f"Invariants (2,000 bonds)  : {inv_str}")
     print(f"Determinism SHA-256 match : {digest_1 == digest_2} ({digest_1[:16]}...)")
+    return 0
+
+
+def _cmd_bench(args: argparse.Namespace) -> int:
+    res = run_and_save(profile=args.profile, out_path=Path(args.out))
+    b1 = res["b1_price_from_yield"]["bonds_per_s"]
+    b2 = res["b2_yield_from_price"]["bonds_per_s"]
+    err = res["b8_accuracy"]["max_clean_err"]
+    print(f"Bench ({args.profile}): B1={b1:,.0f} bonds/s, B2={b2:,.0f} bonds/s, max_err={err:.2e}")
     return 0
 
 
@@ -295,6 +313,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_demo = sub.add_parser("demo", help="Run end-to-end demo")
     p_demo.add_argument("--out", default="out")
 
+    p_bench = sub.add_parser("bench", help="Run benchmark suite")
+    p_bench.add_argument("--profile", choices=["quick", "full"], default="quick")
+    p_bench.add_argument("--out", default="out/bench.json")
+
     return parser
 
 
@@ -313,6 +335,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_verify(args)
         if args.command == "demo":
             return _cmd_demo(args)
+        if args.command == "bench":
+            return _cmd_bench(args)
         parser.print_help()
         return 0
     except YubiBondsError as exc:
