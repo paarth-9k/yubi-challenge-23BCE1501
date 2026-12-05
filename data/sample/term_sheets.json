@@ -1,0 +1,40 @@
+[
+  {"id": "DEMO-FIX-001", "issue_date": "2024-03-15", "maturity_date": "2029-03-15", "coupon": {"type": "fixed", "rate": "0.0850"}, "frequency": 1, "day_count": "ACT/ACT ICMA", "bdc": "ModifiedFollowing", "calendar": "IN-DEMO"},
+  {"id": "DEMO-FIX-002", "issue_date": "2024-06-15", "maturity_date": "2031-06-15", "coupon": {"type": "fixed", "rate": "0.0825"}, "frequency": 2, "day_count": "ACT/365F", "bdc": "ModifiedFollowing", "calendar": "IN-DEMO"},
+  {"id": "DEMO-FIX-003", "issue_date": "2023-09-01", "maturity_date": "2028-09-01", "coupon": {"type": "fixed", "rate": "0.0900"}, "frequency": 4, "day_count": "30/360 US", "bdc": "Following", "calendar": "US-DEMO"},
+  {"id": "DEMO-FIX-004", "issue_date": "2025-01-10", "maturity_date": "2030-01-10", "coupon": {"type": "fixed", "rate": "0.0875"}, "frequency": 12, "day_count": "30/360 US", "bdc": "ModifiedFollowing", "calendar": "WEEKENDS"},
+  {"id": "DEMO-FIX-005", "issue_date": "2024-04-20", "maturity_date": "2034-04-20", "coupon": {"type": "fixed", "rate": "0.0810"}, "frequency": 2, "day_count": "ACT/ACT ISDA", "bdc": "Preceding", "calendar": "IN-DEMO"},
+  {"id": "DEMO-FIX-006", "issue_date": "2025-07-01", "maturity_date": "2029-07-01", "coupon": {"type": "fixed", "rate": "0.0775"}, "frequency": 1, "day_count": "30E/360", "bdc": "ModifiedFollowing", "calendar": "WEEKENDS"},
+
+  {"id": "DEMO-ZERO-007", "issue_date": "2024-01-15", "maturity_date": "2028-01-15", "coupon": {"type": "zero"}, "frequency": 0, "day_count": "ACT/365F", "bdc": "ModifiedFollowing", "calendar": "IN-DEMO"},
+  {"id": "DEMO-ZERO-008", "issue_date": "2024-05-01", "maturity_date": "2029-05-01", "coupon": {"type": "zero"}, "frequency": 0, "day_count": "ACT/365F", "bdc": "ModifiedFollowing", "calendar": "WEEKENDS", "redemption_price": "112.50"},
+  {"id": "DEMO-ZERO-009", "issue_date": "2020-02-01", "maturity_date": "2040-02-01", "coupon": {"type": "zero"}, "frequency": 0, "day_count": "ACT/ACT ISDA", "bdc": "Following", "calendar": "IN-DEMO"},
+
+  {"id": "DEMO-STEP-010", "issue_date": "2024-01-15", "maturity_date": "2030-01-15", "coupon": {"type": "step_up", "steps": [{"effective_date": "2024-01-15", "rate": "0.0750"}, {"effective_date": "2027-01-15", "rate": "0.0950"}]}, "frequency": 2, "day_count": "ACT/365F", "calendar": "IN-DEMO"},
+  {"id": "DEMO-STEP-011", "issue_date": "2024-06-01", "maturity_date": "2029-06-01", "coupon": {"type": "step_up", "steps": [{"effective_date": "2024-06-01", "rate": "0.0925"}, {"effective_date": "2027-06-01", "rate": "0.0775"}]}, "frequency": 1, "day_count": "30/360 US", "calendar": "WEEKENDS"},
+
+  {"id": "DEMO-AMORT-012", "issue_date": "2024-03-01", "maturity_date": "2029-03-01", "coupon": {"type": "fixed", "rate": "0.0880"}, "frequency": 2, "day_count": "ACT/365F", "calendar": "IN-DEMO", "amortisation": {"type": "equal_instalments"}},
+  {"id": "DEMO-AMORT-013", "issue_date": "2024-07-01", "maturity_date": "2029-07-01", "coupon": {"type": "fixed", "rate": "0.0900"}, "frequency": 2, "day_count": "30/360 US", "calendar": "WEEKENDS", "amortisation": {"type": "annuity"}},
+  {"id": "DEMO-NCD-014", "issue_date": "2024-03-15", "maturity_date": "2029-03-15", "coupon": {"type": "fixed", "rate": "0.0925"}, "frequency": 2, "day_count": "ACT/ACT ICMA", "bdc": "ModifiedFollowing", "calendar": "IN-DEMO", "eom": false, "stub": "short_first", "amortisation": {"type": "bullet"}, "redemption_price": "100", "yield_method": "PERIODIC", "settlement_lag": 1},
+  {"id": "DEMO-AMORT-015", "issue_date": "2024-01-15", "maturity_date": "2029-01-15", "coupon": {"type": "fixed", "rate": "0.0875"}, "frequency": 1, "day_count": "ACT/365F", "calendar": "WEEKENDS", "amortisation": {"type": "custom", "schedule": [{"date": "2027-01-15", "fraction": "0.25"}, {"date": "2028-01-15", "fraction": "0.25"}, {"date": "2029-01-15", "fraction": "0.50"}]}},
+
+  {"id": "DEMO-STUB-016", "issue_date": "2024-02-01", "maturity_date": "2029-05-15", "coupon": {"type": "fixed", "rate": "0.0840"}, "frequency": 2, "day_count": "ACT/ACT ICMA", "calendar": "IN-DEMO", "stub": "short_first"},
+  {"id": "DEMO-STUB-017", "issue_date": "2024-02-01", "maturity_date": "2029-05-15", "coupon": {"type": "fixed", "rate": "0.0840"}, "frequency": 2, "day_count": "ACT/ACT ICMA", "calendar": "IN-DEMO", "stub": "long_first"},
+  {"id": "DEMO-STUB-018", "issue_date": "2024-05-15", "maturity_date": "2029-02-01", "coupon": {"type": "fixed", "rate": "0.0845"}, "frequency": 2, "day_count": "ACT/ACT ICMA", "calendar": "IN-DEMO", "stub": "short_last"},
+  {"id": "DEMO-STUB-019", "issue_date": "2024-05-15", "maturity_date": "2029-02-01", "coupon": {"type": "fixed", "rate": "0.0845"}, "frequency": 2, "day_count": "ACT/ACT ICMA", "calendar": "IN-DEMO", "stub": "long_last"},
+
+  {"id": "DEMO-CAL-020", "issue_date": "2024-10-31", "maturity_date": "2029-04-30", "coupon": {"type": "fixed", "rate": "0.0805"}, "frequency": 2, "day_count": "30/360 US", "calendar": "WEEKENDS", "eom": true},
+  {"id": "DEMO-CAL-021", "issue_date": "2024-02-29", "maturity_date": "2028-02-29", "coupon": {"type": "fixed", "rate": "0.0795"}, "frequency": 1, "day_count": "ACT/ACT ISDA", "calendar": "WEEKENDS", "eom": true},
+  {"id": "DEMO-CAL-022", "issue_date": "2024-10-02", "maturity_date": "2029-10-02", "coupon": {"type": "fixed", "rate": "0.0815"}, "frequency": 1, "day_count": "ACT/365F", "bdc": "ModifiedFollowing", "calendar": "IN-DEMO"},
+  {"id": "DEMO-CAL-023", "issue_date": "2024-01-31", "maturity_date": "2027-01-31", "coupon": {"type": "fixed", "rate": "0.0820"}, "frequency": 2, "day_count": "30E/360 ISDA", "bdc": "ModifiedFollowing", "calendar": "WEEKENDS", "eom": true},
+  {"id": "DEMO-CAL-024", "issue_date": "2024-12-04", "maturity_date": "2028-12-04", "coupon": {"type": "fixed", "rate": "0.0830"}, "frequency": 2, "day_count": "ACT/365F", "calendar": "WEEKENDS"},
+
+  {"id": "DEMO-EXCPN-025", "issue_date": "2024-06-10", "maturity_date": "2029-06-10", "coupon": {"type": "fixed", "rate": "0.0860"}, "frequency": 2, "day_count": "ACT/365F", "calendar": "IN-DEMO", "ex_coupon_days": 7},
+
+  {"id": "DEMO-CALL-026", "issue_date": "2024-03-15", "maturity_date": "2031-03-15", "coupon": {"type": "fixed", "rate": "0.0910"}, "frequency": 2, "day_count": "ACT/365F", "calendar": "IN-DEMO", "options": [{"date": "2028-03-15", "price": "100", "type": "call"}]},
+  {"id": "DEMO-CALL-027", "issue_date": "2024-06-01", "maturity_date": "2032-06-01", "coupon": {"type": "fixed", "rate": "0.0940"}, "frequency": 2, "day_count": "30/360 US", "calendar": "WEEKENDS", "options": [{"date": "2028-06-01", "price": "101.50", "type": "call"}, {"date": "2030-06-01", "price": "100.00", "type": "call"}]},
+  {"id": "DEMO-PUT-028", "issue_date": "2024-09-01", "maturity_date": "2031-09-01", "coupon": {"type": "fixed", "rate": "0.0825"}, "frequency": 2, "day_count": "ACT/365F", "calendar": "IN-DEMO", "options": [{"date": "2028-09-01", "price": "100", "type": "put"}]},
+
+  {"id": "DEMO-FRN-029", "issue_date": "2024-03-15", "maturity_date": "2029-03-15", "coupon": {"type": "floating", "index": "MIBOR-6M", "spread": "0.0125", "floor": "0.0600"}, "frequency": 2, "day_count": "ACT/365F", "calendar": "IN-DEMO"},
+  {"id": "DEMO-FRN-030", "issue_date": "2024-09-15", "maturity_date": "2029-09-15", "coupon": {"type": "floating", "index": "MIBOR-6M", "spread": "0.0150", "cap": "0.1050"}, "frequency": 2, "day_count": "ACT/365F", "calendar": "IN-DEMO"}
+]
