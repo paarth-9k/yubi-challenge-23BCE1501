@@ -13,7 +13,9 @@ from yubi_bonds.pricing.risk import PriceResult, RiskResult, SolveResult
 from yubi_bonds.pricing.yieldmodels import (
     YM_ANNUAL_ACT365,
     YM_PERIODIC,
+    discount_factors,
     discount_factors_and_derivs,
+    discount_factors_and_first_deriv,
     domain_lower_bound,
     seq_sum,
 )
@@ -44,7 +46,7 @@ def price_from_yield(
     freq_f = ctx.batch.frequency.astype(np.float64)
     ym = ctx.batch.yield_method
 
-    df, _, _ = discount_factors_and_derivs(
+    df = discount_factors(
         y_arr, ctx.tau, ctx.t365, freq_f, ym, ctx.included
     )
     dirty = seq_sum(ctx.cf * df)
@@ -109,13 +111,34 @@ def risk_from_yield(
     )
 
 
+def _eval_g_and_gp_sub(
+    ctx: SettlementContext,
+    y_sub: NDArray[np.float64],
+    dirty_sub: NDArray[np.float64],
+    freq_sub: NDArray[np.float64],
+    cols: NDArray[np.intp],
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    df, ddf = discount_factors_and_first_deriv(
+        y_sub,
+        ctx.tau[:, cols],
+        ctx.t365[:, cols],
+        freq_sub,
+        ctx.batch.yield_method[cols],
+        ctx.included[:, cols],
+    )
+    cf_sub = ctx.cf[:, cols]
+    p = seq_sum(cf_sub * df)
+    gp = seq_sum(cf_sub * ddf)
+    return p - dirty_sub, gp
+
+
 def _eval_g_and_gp(
     ctx: SettlementContext,
     y: NDArray[np.float64],
     dirty_target: NDArray[np.float64],
     freq_f: NDArray[np.float64],
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    df, ddf, _ = discount_factors_and_derivs(
+    df, ddf = discount_factors_and_first_deriv(
         y, ctx.tau, ctx.t365, freq_f, ctx.batch.yield_method, ctx.included
     )
     p = seq_sum(ctx.cf * df)
@@ -157,27 +180,48 @@ def yield_from_price(
     converged = ~active
 
     for it in range(1, 61):
-        if np.all(converged):
+        todo_idx = np.flatnonzero(~converged)
+        if todo_idx.size == 0:
             break
-        g, gp = _eval_g_and_gp(ctx, y, dirty_target, freq_f)
-        tol_g = 1e-13 * np.maximum(dirty_target, 1.0)
-        newly_done = (~converged) & (np.abs(g) <= tol_g)
-        converged |= newly_done
-
-        todo = ~converged
-        if not np.any(todo):
-            break
-
-        safe_gp = np.where((gp != 0.0) & np.isfinite(gp), gp, -1.0)
-        y_cand = y - g / safe_gp
-        below = y_cand <= bound
-        y_next = np.where(below, 0.5 * (y + bound), y_cand)
-
-        step = np.abs(y_next - y)
-        tol_y = 1e-14 * np.maximum(1.0, np.abs(y_next))
-        y = np.where(todo, y_next, y)
-        iters[todo] = it
-        converged |= todo & (step <= tol_y)
+        if todo_idx.size * 2 < n_rows:
+            g_sub, gp_sub = _eval_g_and_gp_sub(
+                ctx, y[todo_idx], dirty_target[todo_idx], freq_f[todo_idx], todo_idx
+            )
+            tol_g = 1e-13 * np.maximum(dirty_target[todo_idx], 1.0)
+            done_sub = np.abs(g_sub) <= tol_g
+            if np.any(done_sub):
+                converged[todo_idx[done_sub]] = True
+                todo_idx = todo_idx[~done_sub]
+                if todo_idx.size == 0:
+                    break
+                g_sub = g_sub[~done_sub]
+                gp_sub = gp_sub[~done_sub]
+            safe_gp = np.where((gp_sub != 0.0) & np.isfinite(gp_sub), gp_sub, -1.0)
+            y_cur = y[todo_idx]
+            b_sub = bound[todo_idx]
+            y_cand = y_cur - g_sub / safe_gp
+            y_next = np.where(y_cand <= b_sub, 0.5 * (y_cur + b_sub), y_cand)
+            step = np.abs(y_next - y_cur)
+            tol_y = 1e-14 * np.maximum(1.0, np.abs(y_next))
+            y[todo_idx] = y_next
+            iters[todo_idx] = it
+            converged[todo_idx] |= step <= tol_y
+        else:
+            g, gp = _eval_g_and_gp(ctx, y, dirty_target, freq_f)
+            tol_g = 1e-13 * np.maximum(dirty_target, 1.0)
+            converged |= (~converged) & (np.abs(g) <= tol_g)
+            todo = ~converged
+            if not np.any(todo):
+                break
+            safe_gp = np.where((gp != 0.0) & np.isfinite(gp), gp, -1.0)
+            y_cand = y - g / safe_gp
+            below = y_cand <= bound
+            y_next = np.where(below, 0.5 * (y + bound), y_cand)
+            step = np.abs(y_next - y)
+            tol_y = 1e-14 * np.maximum(1.0, np.abs(y_next))
+            y = np.where(todo, y_next, y)
+            iters[todo] = it
+            converged |= todo & (step <= tol_y)
 
     # Safeguarded bisection fallback for any non-converged active rows
     fallback_idxs = np.flatnonzero(active & ~converged)
